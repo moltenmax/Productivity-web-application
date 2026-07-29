@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>flow state · statistics</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    :root {
+      --bg: #f4f7fc;
+      --surface: #ffffff;
+      --surface-soft: #f8fafd;
+      --text-main: #1a2639;
+      --text-muted: #5d6e8a;
+      --line-light: #e2e9f2;
+      --accent-primary: #3b5fdb;
+      --accent-deep: #2845a0;
+      --accent-soft: rgba(59, 95, 219, 0.12);
+      --priority-high: #e54b4b;
+      --priority-medium: #f4a261;
+      --priority-low: #3b5fdb;
+      --sidebar-bg: #1e2b47;
+      --sidebar-deep: #121d33;
+      --sidebar-text: #f0f4fe;
+      --glass-edge: rgba(255,255,255,0.08);
+      --card-radius: 24px;
+      --transition: 0.18s cubic-bezier(0.2, 0, 0, 1);
+      --shadow-sm: 0 8px 24px rgba(0,20,50,0.06);
+    }
+
+    body[data-theme="blue"] { --accent-primary: #3b5fdb; --accent-deep: #2845a0; --priority-low: #3b5fdb; --sidebar-bg: #1e3a8a; --sidebar-deep: #1e3a8a; }
+    body[data-theme="green"] { --accent-primary: #2e8b57; --accent-deep: #1e5f3a; --priority-low: #2e8b57; --sidebar-bg: #166534; --sidebar-deep: #166534; }
+    body[data-theme="purple"] { --accent-primary: #8a4fff; --accent-deep: #5e2eb3; --priority-low: #8a4fff; --sidebar-bg: #6b21a8; --sidebar-deep: #6b21a8; }
+    body[data-theme="orange"] { --accent-primary: #f97316; --accent-deep: #c2410c; --priority-low: #f97316; --sidebar-bg: #c2410c; --sidebar-deep: #c2410c; }
+    body[data-theme="pink"] { --accent-primary: #ec4899; --accent-deep: #9d174d; --priority-low: #ec4899; --sidebar-bg: #9d174d; --sidebar-deep: #9d174d; }
+    body[data-theme="default"] {
+      --accent-primary: #6c757d;
+      --accent-deep: #495057;
+      --priority-high: #343a40;
+      --priority-medium: #6c757d;
+      --priority-low: #adb5bd;
+      --sidebar-bg: #ffffff;
+      --sidebar-deep: #f8f9fa;
+      --sidebar-text: #1a2639;
+    }
+
+    body.dark {
+      --bg: #000000;
+      --surface: #111111;
+      --surface-soft: #1a1a1a;
+      --text-main: #ffffff;
+      --text-muted: #aaaaaa;
+      --line-light: #333333;
+      --accent-soft: rgba(255,255,255,0.1);
+      --priority-high: #ff6b6b;
+      --priority-medium: #ffb347;
+      --priority-low: var(--accent-primary);
+      --sidebar-text: #ffffff;
+      --glass-edge: rgba(255,255,255,0.1);
+      --shadow-sm: 0 14px 36px rgba(0,0,0,0.9);
+    }
+
+    body.dark[data-theme="blue"] {
+      --sidebar-bg: #0f2b5c;
+      --sidebar-deep: #0a1f45;
+    }
+    body.dark[data-theme="green"] {
+      --sidebar-bg: #0f4d2e;
+      --sidebar-deep: #0a3a22;
+    }
+    body.dark[data-theme="purple"] {
+      --sidebar-bg: #4a1d7a;
+      --sidebar-deep: #35155a;
+    }
+    body.dark[data-theme="orange"] {
+      --sidebar-bg: #b13b0a;
+      --sidebar-deep: #8a2d07;
+    }
+    body.dark[data-theme="pink"] {
+      --sidebar-bg: #8f1550;
+      --sidebar-deep: #6a0f3b;
+    }
+    body.dark[data-theme="default"] {
+      --accent-primary: #adb5bd;
+      --accent-deep: #ced4da;
+      --priority-high: #f8f9fa;
+      --priority-medium: #e9ecef;
+      --priority-low: #ced4da;
+      --sidebar-bg: #000000;
+      --sidebar-deep: #0a0a0a;
+      --sidebar-text: #ffffff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      line-height: 1.5;
+      height: 100vh;
+      overflow: hidden;
+      font-weight: 450;
+    }
+
+    .app-bar {
+      height: 80px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line-light);
+    }
+
+    .logo-area {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      min-width: 180px;
+    }
+
+    .logo-main {
+      font-weight: 720;
+      font-size: 1.5rem;
+      letter-spacing: -0.01em;
+    }
+
+    .logo-sub {
+      font-size: 0.8rem;
+      font-weight: 520;
+      color: var(--text-muted);
+    }
+
+    .streak-pill {
+      background: var(--surface-soft);
+      border: 1px solid var(--line-light);
+      border-radius: 60px;
+      padding: 0.7rem 1.3rem;
+      font-weight: 620;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .action-group {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      background: var(--surface-soft);
+      border: 1px solid var(--line-light);
+      border-radius: 40px;
+      padding: 0.6rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 570;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      background: var(--surface-soft);
+      border: 1px solid var(--line-light);
+      border-radius: 40px;
+      padding: 0.6rem 1rem;
+      font-weight: 620;
+      cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    select, button {
+      font: inherit;
+      border-radius: 60px;
+      border: 1px solid var(--line-light);
+      background: var(--surface-soft);
+      color: var(--text-main);
+      padding: 0.6rem 1.2rem;
+      outline: none;
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      border: none;
+      color: white;
+      font-weight: 620;
+      box-shadow: 0 6px 14px rgba(59, 95, 219, 0.3);
+    }
+
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: calc(100vh - 80px);
+    }
+
+    .side-nav {
+      background: linear-gradient(145deg, var(--sidebar-bg) 0%, var(--sidebar-deep) 100%);
+      color: var(--sidebar-text);
+      padding: 28px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      border-right: 1px solid var(--glass-edge);
+      transition: background 0.3s;
+    }
+
+    .nav-caption {
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin: 8px 10px 4px;
+      opacity: 0.7;
+    }
+
+    .nav-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 1.3rem;
+      background: rgba(255,255,255,0.06);
+      border-radius: 20px;
+      text-decoration: none;
+      color: var(--sidebar-text);
+      font-weight: 570;
+    }
+
+    .nav-item.active {
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .nav-item small { opacity: 0.75; font-size: 0.75rem; }
+
+    .footer-pills {
+      margin-top: auto;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-stats {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 40px;
+      padding: 0.5rem 1rem;
+    }
+
+    .main-panel {
+      padding: 26px 30px;
+      overflow-y: auto;
+      background: var(--bg);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--line-light);
+      border-radius: var(--card-radius);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-number {
+      font-size: 3rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+      margin-top: 8px;
+    }
+
+    .progress-bg {
+      background: var(--surface-soft);
+      height: 20px;
+      border-radius: 60px;
+      border: 1px solid var(--line-light);
+      overflow: hidden;
+      margin: 16px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-deep));
+      border-radius: 60px;
+      transition: width 0.3s;
+    }
+
+    .chart-container {
+      background: var(--surface);
+      border: 1px solid var(--line-light);
+      border-radius: var(--card-radius);
+      padding: 24px;
+      margin: 24px 0;
+    }
+
+    .week-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      height: 200px;
+      margin-top: 20px;
+    }
+
+    .chart-bar {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bar {
+      width: 100%;
+      background: var(--accent-primary);
+      border-radius: 12px 12px 4px 4px;
+      min-height: 4px;
+      transition: height 0.3s;
+    }
+
+    .priority-breakdown {
+      display: flex;
+      justify-content: space-around;
+      margin: 20px 0;
+    }
+
+    .priority-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 12px;
+      margin: 0 auto 8px;
+    }
+
+    .dot-high { background: var(--priority-high); }
+    .dot-med { background: var(--priority-medium); }
+    .dot-low { background: var(--priority-low); }
+
+    .recent-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .recent-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line-light);
+    }
+
+    .hide-tip-btn { display: none; }
+    .hide-tip-btn.show { display: inline-flex; }
+
+    .header-stats {
+      display: flex;
+      gap: 16px;
+      margin: 0 20px;
+    }
+
+    .header-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--surface-soft);
+      padding: 6px 16px;
+      border-radius: 40px;
+      border: 1px solid var(--line-light);
+    }
+
+    .header-stat .value {
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .header-stat .label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body data-theme="blue">
+
+<header class="app-bar">
+  <div class="logo-area">
+    <div class="logo-main">flow state.</div>
+    <div class="logo-sub">tasks → timer → stats</div>
+  </div>
+
+  <div class="header-stats">
+    <div class="header-stat">
+      <span class="value" id="headerTasks">0</span>
+      <span class="label">tasks</span>
+    </div>
+    <div class="header-stat">
+      <span class="value" id="headerCompleted">0</span>
+      <span class="label">done</span>
+    </div>
+    <div class="header-stat">
+      <span class="value" id="headerStreak">0</span>
+      <span class="label">streak</span>
+    </div>
+  </div>
+
+  <div class="streak-pill" id="streakBanner">🔥 <span>streak</span> <b id="streakBannerVal">0</b> <span>days</span></div>
+  
+  <div class="action-group">
+    <span class="chip" id="summaryChip">loading...</span>
+    <button class="icon-btn hide-tip-btn" id="showTipsBtn" onclick="showTips()">💡 tips</button>
+    <select id="accentPicker">
+      <option value="default">default</option>
+      <option value="blue">blue</option>
+      <option value="green">green</option>
+      <option value="purple">purple</option>
+      <option value="orange">orange</option>
+      <option value="pink">pink</option>
+    </select>
+    <button class="icon-btn" onclick="toggleDark()">🌙</button>
+  </div>
+</header>
+
+<div class="dashboard-layout">
+  <nav class="side-nav">
+    <div class="nav-caption">pages</div>
+    <a class="nav-item" href="index.html"><span>📋 tasks</span> <small>plan</small></a>
+    <a class="nav-item" href="timer.html"><span>⏳ focus timer</span> <small>work</small></a>
+    <a class="nav-item active" href="stats.html"><span>📊 statistics</span> <small>track</small></a>
+    <div class="side-widget">
+      <div class="nav-caption">📈 insights</div>
+      <div style="color:white; opacity:0.9;">
+        your progress updates in real-time
+      </div>
+    </div>
+    <div class="footer-pills">
+      <span class="pill-stats" id="pillCompletion">0%</span>
+      <span class="pill-stats" id="pillHours">0 hrs</span>
+    </div>
+  </nav>
+
+  <main class="main-panel">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div style="color: var(--text-muted);">total tasks</div>
+        <div class="stat-number" id="totalTasks">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="color: var(--text-muted);">completed</div>
+        <div class="stat-number" id="completedTasks">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="color: var(--text-muted);">total hours</div>
+        <div class="stat-number" id="totalHours">0.0</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div style="display: flex; justify-content: space-between;">
+        <span>completion rate</span>
+        <span id="completionText">0/0</span>
+      </div>
+      <div class="progress-bg">
+        <div class="progress-fill" id="completionBar"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>streak: <b id="streakDisplay">0</b> days</span>
+        <span>🔥</span>
+      </div>
+    </div>
+
+    <div class="chart-container">
+      <h3>weekly focus (hours)</h3>
+      <div class="week-chart" id="weekChart"></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+      <div class="stat-card">
+        <h3>priority breakdown</h3>
+        <div class="priority-breakdown">
+          <div>
+            <div class="priority-dot dot-high"></div>
+            <div id="highCount">0</div>
+          </div>
+          <div>
+            <div class="priority-dot dot-med"></div>
+            <div id="medCount">0</div>
+          </div>
+          <div>
+            <div class="priority-dot dot-low"></div>
+            <div id="lowCount">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <h3>recent tasks</h3>
+        <ul class="recent-list" id="recentTasks"></ul>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  (function() {
+    const STORAGE_TASKS = 'flowTasks_v2';
+    const STREAK_KEY = 'flowTaskStreak';
+    const TOTAL_MINUTES_KEY = 'flowTotalMinutes';
+    const DAILY_MINUTES_KEY = 'flowDailyMinutes';
+    const HIDE_TIPS = 'flowHideTips';
+    const ACCENT_KEY = 'flowAccent';
+    const THEME_KEY = 'pd_theme';
+
+    function setTheme(theme) {
+      document.body.setAttribute('data-theme', theme);
+      localStorage.setItem(ACCENT_KEY, theme);
+    }
+    
+    let savedTheme = localStorage.getItem(ACCENT_KEY) || 'blue';
+    setTheme(savedTheme);
+    document.getElementById('accentPicker').value = savedTheme;
+    document.getElementById('accentPicker').addEventListener('change', (e) => setTheme(e.target.value));
+
+    if (localStorage.getItem(THEME_KEY) === 'dark') document.body.classList.add('dark');
+    window.toggleDark = () => {
+      document.body.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, document.body.classList.contains('dark') ? 'dark' : 'light');
+    };
+
+    function loadTasks() { return JSON.parse(localStorage.getItem(STORAGE_TASKS)) || []; }
+    function getTotalMinutes() { return Number(localStorage.getItem(TOTAL_MINUTES_KEY)) || 0; }
+    function getStreak() { return Number(localStorage.getItem(STREAK_KEY)) || 0; }
+    function getDailyMinutes() { return JSON.parse(localStorage.getItem(DAILY_MINUTES_KEY)) || []; }
+
+    function renderStats() {
+      let tasks = loadTasks();
+      let totalMinutes = getTotalMinutes();
+      let streak = getStreak();
+
+      let total = tasks.length;
+      let completed = tasks.filter(t => t.done).length;
+      let pct = total ? Math.round(completed / total * 100) : 0;
+      let hours = (totalMinutes / 60).toFixed(1);
+
+      document.getElementById('totalTasks').innerText = total;
+      document.getElementById('completedTasks').innerText = completed;
+      document.getElementById('totalHours').innerText = hours;
+      document.getElementById('streakDisplay').innerText = streak;
+      document.getElementById('streakBannerVal').innerText = streak;
+      document.getElementById('completionBar').style.width = pct + '%';
+      document.getElementById('completionText').innerHTML = `${completed}/${total}`;
+      document.getElementById('summaryChip').innerText = `${total-completed} pending · ${pct}%`;
+      document.getElementById('pillCompletion').innerText = pct + '%';
+      document.getElementById('pillHours').innerText = hours + ' hrs';
+      
+      document.getElementById('headerTasks').innerText = total;
+      document.getElementById('headerCompleted').innerText = completed;
+      document.getElementById('headerStreak').innerText = streak;
+
+      let high = tasks.filter(t => !t.done && t.priority === 'high').length;
+      let med = tasks.filter(t => !t.done && t.priority === 'medium').length;
+      let low = tasks.filter(t => !t.done && t.priority === 'low').length;
+      document.getElementById('highCount').innerText = high;
+      document.getElementById('medCount').innerText = med;
+      document.getElementById('lowCount').innerText = low;
+
+      let recent = tasks.slice(-5).reverse();
+      let recentHtml = recent.length ? recent.map(t => 
+        `<li class="recent-item"><span>${t.done ? '✅' : '⭕'} ${t.text}</span> <span style="color:var(--text-muted)">${t.priority}</span></li>`
+      ).join('') : '<li class="recent-item">no tasks yet</li>';
+      document.getElementById('recentTasks').innerHTML = recentHtml;
+
+      
+      let daily = getDailyMinutes();
+      let weekDays = [];
+      let today = new Date();
+      for (let i = 6; i >= 0; i--) {
+        let d = new Date(today);
+        d.setDate(today.getDate() - i);
+        weekDays.push(d.toISOString().split('T')[0]);
+      }
+
+      let dayMinutes = weekDays.map(date => {
+        let found = daily.find(d => d.date === date);
+        return found ? found.minutes : 0;
+      });
+      let max = Math.max(...dayMinutes, 1);
+
+      let chart = document.getElementById('weekChart');
+      chart.innerHTML = '';
+      weekDays.forEach((date, i) => {
+        let minutes = dayMinutes[i];
+        let height = Math.max(8, (minutes / max) * 160);
+        let dayLabel = new Date(date).toLocaleDateString('en', { weekday: 'short' });
+        let hours = (minutes / 60).toFixed(1);
+        let bar = document.createElement('div');
+        bar.className = 'chart-bar';
+        bar.innerHTML = `
+          <div class="bar" style="height: ${height}px"></div>
+          <div class="bar-label">${dayLabel}</div>
+          <div style="font-size:0.8rem">${hours}h</div>
+        `;
+        chart.appendChild(bar);
+      });
+    }
+
+    renderStats();
+    window.addEventListener('storage', renderStats);
+
+    function tipsHidden() { return localStorage.getItem(HIDE_TIPS) === 'true'; }
+    function setTipsHidden(v) { localStorage.setItem(HIDE_TIPS, v); }
+
+    window.hideTipsForever = function() {
+      setTipsHidden(true);
+      document.getElementById('showTipsBtn').classList.add('show');
+    };
+
+    window.showTips = function() {
+      setTipsHidden(false);
+      document.getElementById('showTipsBtn').classList.remove('show');
+    };
+  })();
+</script>
+</body>
+</html>
